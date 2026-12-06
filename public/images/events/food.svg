@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="food event cover">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d97706"/>
+      <stop offset="1" stop-color="#dc2626"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#g)"/>
+  <circle cx="680" cy="90" r="180" fill="#fff" opacity="0.08"/>
+  <circle cx="90" cy="560" r="220" fill="#000" opacity="0.08"/>
+  <path d="M300 180v100a30 30 0 0 0 60 0V180M330 280v150M480 180c-40 20-40 120 0 130v120" fill="none" stroke="#fff" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+</svg>

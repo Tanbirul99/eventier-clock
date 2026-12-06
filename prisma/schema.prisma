@@ -1,0 +1,96 @@
+// Eventier Clock database schema.
+// Docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum EventCategory {
+  MUSIC
+  TECH
+  BUSINESS
+  ARTS
+  SPORTS
+  FOOD
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role      @default(USER)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  bookings     Booking[]
+
+  @@map("users")
+}
+
+model Event {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  title       String
+  description String
+  category    EventCategory
+  venue       String
+  city        String
+  startsAt    DateTime
+  /// Ticket price in the smallest currency unit (cents).
+  priceCents  Int
+  capacity    Int
+  ticketsSold Int           @default(0)
+  imageUrl    String
+  status      EventStatus   @default(DRAFT)
+  isFeatured  Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  bookings    Booking[]
+
+  @@index([status, startsAt])
+  @@index([category])
+  @@map("events")
+}
+
+model Booking {
+  id              String        @id @default(cuid())
+  /// Human-friendly reference shown to users, e.g. EVC-8F3K2Q.
+  reference       String        @unique
+  quantity        Int
+  /// Price per ticket at the time of booking (cents).
+  unitPriceCents  Int
+  totalPriceCents Int
+  status          BookingStatus @default(CONFIRMED)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  userId  String
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventId String
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@index([eventId])
+  @@map("bookings")
+}

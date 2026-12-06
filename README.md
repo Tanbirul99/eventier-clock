@@ -2,7 +2,7 @@
 
 Eventier Clock is an event discovery and ticket booking platform, built as a full-stack portfolio project. Users browse upcoming events, book tickets and manage their bookings. Admins create and publish events.
 
-> **Status:** Phase 1 of 7 (project foundation). Payments are simulated; no real tickets are sold.
+> **Status:** Phase 2 of 7 (public event discovery). Payments are simulated; no real tickets are sold.
 
 ## Tech stack
 
@@ -77,6 +77,7 @@ npm run dev                 # http://localhost:3000
 | `npm run build`      | Generate the Prisma client and build for production |
 | `npm run lint`       | Run ESLint                                          |
 | `npm run typecheck`  | Generate route types and run `tsc --noEmit`         |
+| `npm test`           | Run unit tests (Node test runner)                   |
 | `npm run format`     | Format with Prettier                                |
 | `npm run db:migrate` | Create and apply a migration (development)          |
 | `npm run db:deploy`  | Apply pending migrations (production)               |
@@ -92,7 +93,7 @@ npm run dev                 # http://localhost:3000
 ## Roadmap
 
 1. **Project foundation** ✅
-2. Public event discovery
+2. **Public event discovery** ✅
 3. Authentication and access control
 4. Ticket booking
 5. User dashboard

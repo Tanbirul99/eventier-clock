@@ -1,5 +1,6 @@
 /**
- * Seeds demo data: 1 admin, 1 demo user, 12 events and a few demo bookings.
+ * Seeds demo data: 1 admin, 1 demo user, 13 events (11 published, 1 draft,
+ * 1 cancelled) and a few demo bookings.
  * Safe to run more than once: records are upserted by their unique keys.
  *
  * Run with: npm run db:seed
@@ -35,11 +36,15 @@ function requireEnv(name: string): string {
   return value;
 }
 
-/** A date `days` from now at the given local hour, so demo events stay upcoming. */
+/**
+ * A date `days` from today at `hour` o'clock venue-local time, so demo events
+ * stay upcoming. Venue-local times are stored as UTC wall-clock time (see
+ * src/lib/format.ts), so the result is the same wherever the seed runs.
+ */
 function daysFromNow(days: number, hour: number): Date {
   const date = new Date();
-  date.setDate(date.getDate() + days);
-  date.setHours(hour, 0, 0, 0);
+  date.setUTCDate(date.getUTCDate() + days);
+  date.setUTCHours(hour, 0, 0, 0);
   return date;
 }
 
@@ -220,6 +225,19 @@ const events: SeedEvent[] = [
     priceCents: 3000,
     capacity: 60,
     status: "PUBLISHED",
+  },
+  {
+    slug: "harbor-lights-boat-party",
+    title: "Harbor Lights Boat Party",
+    description:
+      "An evening cruise around the harbor with a live DJ, sunset views and a rooftop deck. Cancelled due to vessel maintenance.",
+    category: "MUSIC",
+    venue: "Pier 39 Marina",
+    city: "San Francisco",
+    startsAt: daysFromNow(19, 19),
+    priceCents: 4500,
+    capacity: 180,
+    status: "CANCELLED",
   },
 ];
 

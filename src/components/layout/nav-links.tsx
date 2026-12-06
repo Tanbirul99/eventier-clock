@@ -3,16 +3,28 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { siteConfig } from "@/config/site";
+import type { NavItem } from "@/config/site";
 import { isActiveLink } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
-export function NavLinks() {
+export function NavLinks({
+  items,
+  label,
+  className,
+}: {
+  items: NavItem[];
+  /** Accessible name for the <nav>, e.g. "Main". */
+  label: string;
+  className?: string;
+}) {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
-      {siteConfig.mainNav.map((item) => {
+    <nav
+      aria-label={label}
+      className={cn("hidden items-center gap-1 md:flex", className)}
+    >
+      {items.map((item) => {
         const active = isActiveLink(pathname, item.href);
         return (
           <Link

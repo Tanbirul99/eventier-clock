@@ -33,7 +33,9 @@ export function SiteFooter() {
           <div className="space-y-3">
             <p className="font-medium">Account</p>
             <ul className="space-y-2 text-muted-foreground">
-              {Object.values(siteConfig.authNav).map((item) => (
+              {/* The footer stays static (no session lookup), so it only links
+                  to the dashboard: guests are sent to log in and come back. */}
+              {[siteConfig.accountNav.dashboard].map((item) => (
                 <li key={item.href}>
                   <Link
                     href={item.href}

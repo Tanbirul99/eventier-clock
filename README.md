@@ -2,12 +2,13 @@
 
 Eventier Clock is an event discovery and ticket booking platform, built as a full-stack portfolio project. Users browse upcoming events, book tickets and manage their bookings. Admins create and publish events.
 
-> **Status:** Phase 2 of 7 (public event discovery). Payments are simulated; no real tickets are sold.
+> **Status:** Phase 3 of 7 (authentication and access control). Payments are simulated; no real tickets are sold.
 
 ## Tech stack
 
 - **Next.js 16** (App Router, Cache Components) + **TypeScript** (strict)
 - **PostgreSQL** on **Neon**, accessed with **Prisma 7** (`@prisma/adapter-pg`)
+- **Auth.js** (NextAuth v5) with email and password, **bcrypt** hashing, **Zod** validation
 - **Tailwind CSS 4** + **shadcn/ui** (Base UI primitives)
 - **ESLint** + **Prettier**
 - Deployed on **Vercel**
@@ -18,16 +19,30 @@ Eventier Clock is an event discovery and ticket booking platform, built as a ful
 prisma/
   schema.prisma        # User, Event, Booking models
   migrations/          # SQL migrations (committed)
-  seed.ts              # Demo data: 12 events, admin + demo user
+  seed.ts              # Demo data: 13 events, admin + demo user
 prisma.config.ts       # Prisma CLI config (schema, migrations, seed)
 public/images/events/  # Category cover images
 src/
   app/                 # Routes, root layout, global styles
-  components/layout/   # Header, footer, navigation, container
+  auth.config.ts       # Auth.js settings shared with the proxy (no database)
+  auth.ts              # Auth.js with the Credentials provider
+  proxy.ts             # Optimistic route protection for /dashboard and /admin
+  components/auth/     # Login and register forms
+  components/layout/   # Header, footer, navigation, user menu
   components/ui/       # shadcn/ui components
   config/site.ts       # Site name, description, navigation
+  lib/auth/            # Validation, safe redirects, server actions, session helpers
   lib/db.ts            # Prisma client (server-only)
 ```
+
+## Authentication and access control
+
+- **Register** at `/register` (name, email, password) and **log in** at `/login`. Passwords are hashed with bcrypt (12 rounds); plain-text passwords are never stored or logged.
+- Sessions are **encrypted JWT cookies** (httpOnly, 7 days), signed with `AUTH_SECRET`. The cookie only holds the user id and role, never the password hash.
+- Roles are `USER` (default for every new account) and `ADMIN`. Registration ignores any submitted role, so admins can only be created in the database (for example by the seed).
+- **Public pages** (`/`, `/events`, `/events/[slug]`) are open to everyone.
+- **`/dashboard/*`** needs a signed-in user; **`/admin/*`** needs the `ADMIN` role. Logged-out visitors are sent to `/login?callbackUrl=…` and returned to that page afterwards. Only same-site relative paths are accepted as `callbackUrl`, which prevents open redirects.
+- Access is checked in layers: the proxy (`src/proxy.ts`) redirects early, and every protected page and server action checks again on the server against the **database** role (`src/lib/auth/session.ts`: `requireUser`, `requireAdmin`, `assertAdmin`). A removed admin role or deleted account takes effect on the next request; a newly granted admin role takes effect after the user logs in again.
 
 ## Data model
 
@@ -62,6 +77,7 @@ npm run dev                 # http://localhost:3000
 | --------------------- | --------------- | ------------------------------------------------------------- |
 | `DATABASE_URL`        | App (runtime)   | Neon **pooled** connection string (host contains `-pooler`)   |
 | `DIRECT_URL`          | Prisma CLI      | Neon **direct** connection string, for migrations and seeding |
+| `AUTH_SECRET`         | App (runtime)   | Secret that encrypts session cookies (see `.env.example`)     |
 | `SEED_ADMIN_EMAIL`    | Seed (optional) | Admin account email (default `admin@eventier.test`)           |
 | `SEED_ADMIN_PASSWORD` | Seed            | Admin account password, at least 8 characters                 |
 | `SEED_DEMO_EMAIL`     | Seed (optional) | Demo user email (default `demo@eventier.test`)                |
@@ -87,14 +103,14 @@ npm run dev                 # http://localhost:3000
 ## Deployment (Vercel)
 
 1. Push the repository to GitHub and import it in Vercel.
-2. Add `DATABASE_URL` in the Vercel project settings (Production and Preview).
+2. Add `DATABASE_URL` and `AUTH_SECRET` in the Vercel project settings (Production and Preview). Use a different `AUTH_SECRET` from your local one.
 3. Apply migrations to the production database from your machine with `npm run db:deploy`, then run `npm run db:seed`. Migrations are applied explicitly rather than during each build, so preview deployments never change the production schema.
 
 ## Roadmap
 
 1. **Project foundation** ✅
 2. **Public event discovery** ✅
-3. Authentication and access control
+3. **Authentication and access control** ✅
 4. Ticket booking
 5. User dashboard
 6. Admin dashboard and simple statistics

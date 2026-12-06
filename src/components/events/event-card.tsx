@@ -9,6 +9,7 @@ import {
 import { getEventAvailability } from "@/lib/events/availability";
 import type { EventCardData } from "@/lib/events/queries";
 import { formatPrice, formatShortDate, formatTime } from "@/lib/format";
+import { isExternalImage } from "@/lib/images";
 
 export function EventCard({
   event,
@@ -27,6 +28,7 @@ export function EventCard({
         <Image
           src={event.imageUrl}
           alt=""
+          unoptimized={isExternalImage(event.imageUrl)}
           fill
           sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
           loading={eager ? "eager" : "lazy"}

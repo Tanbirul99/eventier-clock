@@ -26,13 +26,15 @@ src/
   app/                 # Routes, root layout, global styles
   auth.config.ts       # Auth.js settings shared with the proxy (no database)
   auth.ts              # Auth.js with the Credentials provider
-  proxy.ts             # Optimistic route protection for /dashboard and /admin
+  proxy.ts             # Optimistic route protection for /dashboard, /admin and /bookings
+  components/admin/    # Admin navigation, event form, event actions, tables
   components/auth/     # Login and register forms
   components/bookings/ # Booking panel, form and status badge
   components/dashboard/ # Booking cards, cancel button, profile form
   components/layout/   # Header, footer, navigation, user menu
   components/ui/       # shadcn/ui components
   config/site.ts       # Site name, description, navigation
+  lib/admin/           # Admin event service, form validation, statistics, actions
   lib/auth/            # Validation, safe redirects, server actions, session helpers
   lib/bookings/        # Booking rules, service (transaction), action, queries
   lib/db.ts            # Prisma client (server-only)
@@ -59,6 +61,19 @@ src/
 - `/dashboard` (signed-in users only) lists the user's own bookings in three sections, selected with `?tab=`: **Upcoming** (confirmed, event not started), **Past** (confirmed, event started) and **History** (every booking, including cancelled ones). Each booking shows the event image, title, date and time, venue, ticket quantity, unit price, total booking value, reference and status.
 - A small **profile** form updates the user's display name (validated with Zod, only the signed-in user's row).
 - **Cancellation** (`src/lib/bookings/cancel.ts`): a confirmed booking can be cancelled until the event starts. In one transaction, the status changes with a conditional update (`WHERE id = … AND "userId" = … AND status = 'CONFIRMED'`), so concurrent requests can cancel a booking only once, and the tickets are returned with `UPDATE events SET "ticketsSold" = "ticketsSold" - quantity WHERE … AND "ticketsSold" >= quantity`, which can never go negative. Both changes commit or roll back together. Ownership, status and start time are checked on the server; someone else's booking is treated as not found.
+
+## Admin dashboard
+
+- **`/admin`** shows statistics computed from the database: total events, published events, confirmed bookings, tickets sold and total **booking value** (payments are mocked, so this is not revenue). Only `CONFIRMED` bookings count; cancelled bookings are excluded. The numbers come from two aggregate queries run in parallel (`src/lib/admin/stats.ts`).
+- **`/admin/events`** lists every event (drafts, published, cancelled) with search by title (`?q=`), a status filter (`?status=`), tickets sold / capacity and booking value per event (one grouped query for the listed events).
+- **Create and edit** events at `/admin/events/new` and `/admin/events/[id]/edit`. Input is validated on the server with Zod; prices are converted to integer cents without floating-point maths; the slug is generated from the title and kept unique (`summer-jazz`, `summer-jazz-2`, …), and only changes while the event is a draft. New events start as drafts. The image is a site path or an `https://` URL (external images are not proxied by the image optimizer); left blank, the category cover is used.
+- **Capacity** can't be set below the tickets already sold: the update is a conditional write (`WHERE "ticketsSold" <= newCapacity`), so a booking at the same moment can't slip past it.
+- **Status changes** on `/admin/events/[id]`: draft → published (publish), published → draft (unpublish), draft or published → cancelled (cancel, final). Publishing or cancelling an event that has started is refused. Status updates are conditional on the status that was checked, so two admins can't apply conflicting changes. Only published events are public and bookable.
+- **Cancelling an event** also cancels its confirmed bookings and releases the tickets, in the same transaction. A booking in progress either commits first (and is cancelled with the event) or sees the event is no longer published and fails.
+- **Featured** can be toggled for drafts and published events (cancelled events are never featured).
+- **Deleting** is only possible for events that have never had a booking, so booking history is never lost; the `bookings → events` foreign key (`ON DELETE RESTRICT`) backs this up.
+- Each event page lists its **bookings** (reference, user name and email, quantity, unit price, total, status, date). Admins can view bookings but can't change their status or owner.
+- **Authorization:** every admin page calls `requireAdmin()` and every admin server action starts with a database-backed `assertAdmin()` check (`src/lib/admin/actions.ts`), independent of the proxy and of which links the UI shows. A unit test fails if an exported admin action doesn't start with that check.
 
 ## Data model
 
@@ -120,7 +135,7 @@ npm run dev                 # http://localhost:3000
 
 ### Integration tests (PostgreSQL)
 
-The booking service, including concurrent bookings, is tested against a real PostgreSQL database. Use a **separate, disposable** database whose name contains `test` (a local PostgreSQL or a Neon branch), never the production database: the tests delete all data in it.
+The booking service, cancellations and admin event management (including concurrent bookings, cancellations and status changes) are tested against a real PostgreSQL database. Use a **separate, disposable** database whose name contains `test` (a local PostgreSQL or a Neon branch), never the production database: the tests delete all data in it.
 
 ```bash
 # in .env: TEST_DATABASE_URL="postgresql://postgres@localhost:5432/eventier_test"
@@ -141,5 +156,5 @@ npm run test:integration
 3. **Authentication and access control** ✅
 4. **Ticket booking** ✅
 5. **User dashboard** ✅
-6. Admin dashboard and simple statistics
+6. **Admin dashboard and simple statistics** ✅
 7. Polish, testing and launch

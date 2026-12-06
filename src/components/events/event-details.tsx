@@ -14,6 +14,7 @@ import {
 } from "@/lib/events/availability";
 import type { EventDetailsData } from "@/lib/events/queries";
 import { formatLongDate, formatPrice, formatTime } from "@/lib/format";
+import { isExternalImage } from "@/lib/images";
 
 function DetailRow({
   icon: Icon,
@@ -65,6 +66,7 @@ export function EventDetails({
           <Image
             src={event.imageUrl}
             alt=""
+            unoptimized={isExternalImage(event.imageUrl)}
             fill
             sizes="(min-width: 1024px) 50vw, 100vw"
             loading="eager"

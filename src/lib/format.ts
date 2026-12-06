@@ -37,6 +37,11 @@ export function formatPrice(cents: number): string {
   return cents === 0 ? "Free" : currency.format(cents / 100);
 }
 
+/** Formats an amount in cents, always as currency, e.g. 0 → "$0.00". */
+export function formatAmount(cents: number): string {
+  return currency.format(cents / 100);
+}
+
 /** e.g. "Sat, Dec 19" */
 export function formatShortDate(date: Date): string {
   return shortDate.format(date);

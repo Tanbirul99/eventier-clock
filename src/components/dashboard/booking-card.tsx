@@ -9,6 +9,7 @@ import { canCancelBooking } from "@/lib/bookings/cancel";
 import type { DashboardTab } from "@/lib/bookings/dashboard";
 import type { BookingDetails } from "@/lib/bookings/queries";
 import { formatLongDate, formatPrice, formatTime } from "@/lib/format";
+import { isExternalImage } from "@/lib/images";
 
 function Detail({
   label,
@@ -48,6 +49,7 @@ export function BookingCard({
         <Image
           src={event.imageUrl}
           alt=""
+          unoptimized={isExternalImage(event.imageUrl)}
           fill
           sizes="(min-width: 1024px) 13rem, (min-width: 640px) 11rem, 100vw"
           className="object-cover"

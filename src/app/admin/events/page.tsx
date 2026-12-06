@@ -180,7 +180,7 @@ function FilterForm({ filters }: { filters: AdminEventFilters }) {
 
 function EventsTable({ events }: { events: AdminEventRow[] }) {
   return (
-    <div className="overflow-x-auto rounded-xl border">
+    <div className="relative overflow-x-auto rounded-xl border">
       <table className="w-full min-w-[46rem] text-sm">
         <thead className="bg-muted/50 text-left text-xs font-medium tracking-wide text-muted-foreground uppercase">
           <tr>

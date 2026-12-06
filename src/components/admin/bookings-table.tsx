@@ -28,7 +28,7 @@ export function BookingsTable({ bookings }: { bookings: AdminBookingRow[] }) {
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border">
+    <div className="relative overflow-x-auto rounded-xl border">
       <table className="w-full min-w-[52rem] text-sm">
         <thead className="bg-muted/50 text-left text-xs font-medium tracking-wide text-muted-foreground uppercase">
           <tr>

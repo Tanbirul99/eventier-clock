@@ -1,120 +1,113 @@
 # Eventier Clock
 
-Eventier Clock is an event discovery and ticket booking platform, built as a full-stack portfolio project. Users browse upcoming events, book tickets and manage their bookings. Admins create and publish events.
+Eventier Clock is an event discovery and ticket booking platform, built as a full-stack portfolio project. Visitors browse upcoming concerts, conferences, workshops and more; signed-in users book tickets and manage their bookings; admins create, publish and manage events and see simple booking statistics.
 
-> **Status:** Phase 5 of 7 (user dashboard and booking management). Payments are simulated; no real tickets are sold.
+- **Live site:** https://eventier-clock.vercel.app
+- **Repository:** https://github.com/Tanbirul99/eventier-clock
+
+> Checkout is **mocked**: no payment is taken and no real tickets are sold.
+
+![Landing page](docs/screenshots/landing.png)
+
+## Try the demo
+
+Open [the login page](https://eventier-clock.vercel.app/login) and choose **Continue as demo user**. You are signed in to a shared demo account that already has a few bookings, so you can browse events, book tickets (mock checkout), open the confirmation page and cancel bookings from the dashboard.
+
+- The demo accounts have long random passwords that are never stored or shown, so they can't be used on the normal login form. One-click demo login goes through a separate Auth.js provider that can only sign in to these two fixed accounts (`src/lib/auth/demo.ts`, `src/lib/auth/demo-user.ts`).
+- The demo user is shared: other visitors can see and cancel the same bookings.
+- **Demo admin:** because an admin can change public events, the one-click demo admin is **off by default** and only shown when `DEMO_ADMIN_LOGIN="true"` is set. It is always on for local end-to-end tests. Your own admin account is created separately by the seed (see [Seeding](#migrations-and-seed)).
+- You can also register your own account at `/register`.
+
+## Features
+
+**Public**
+
+- Landing page with search and featured events
+- Event listing with search (title, venue, city), category filters and pagination
+- Event details page with price, date and time, venue, tickets left and a booking panel
+- Clear states for sold-out, past and cancelled events, empty search results, loading and errors
+
+**Users**
+
+- Register, log in and log out (email and password, bcrypt hashing)
+- Book 1 to 10 tickets per booking, never more than are left
+- Booking confirmation page with a reference such as `EVC-8F3K2Q`
+- Dashboard with upcoming, past and full booking history
+- Cancel a confirmed booking before the event starts (tickets go back on sale)
+- Edit your display name
+
+**Admins**
+
+- Statistics: total events, published events, confirmed bookings, tickets sold and total booking value
+- Event list with title search, status filter, tickets sold / capacity and booking value
+- Create and edit events (new events start as drafts), publish, unpublish, cancel, feature and delete
+- Per-event booking list
+
+## Screenshots
+
+| Event listing                                 | Event details                                        |
+| --------------------------------------------- | ---------------------------------------------------- |
+| ![Event listing](docs/screenshots/events.png) | ![Event details](docs/screenshots/event-details.png) |
+
+| Booking confirmation                                               | User dashboard                                         |
+| ------------------------------------------------------------------ | ------------------------------------------------------ |
+| ![Booking confirmation](docs/screenshots/booking-confirmation.png) | ![User dashboard](docs/screenshots/user-dashboard.png) |
+
+| Admin dashboard                                          | Admin event list                                       |
+| -------------------------------------------------------- | ------------------------------------------------------ |
+| ![Admin dashboard](docs/screenshots/admin-dashboard.png) | ![Admin event list](docs/screenshots/admin-events.png) |
 
 ## Tech stack
 
-- **Next.js 16** (App Router, Cache Components) + **TypeScript** (strict)
+- **Next.js 16** (App Router, Server Components, Server Actions, Cache Components) and **TypeScript** (strict)
 - **PostgreSQL** on **Neon**, accessed with **Prisma 7** (`@prisma/adapter-pg`)
-- **Auth.js** (NextAuth v5) with email and password, **bcrypt** hashing, **Zod** validation
-- **Tailwind CSS 4** + **shadcn/ui** (Base UI primitives)
-- **ESLint** + **Prettier**
+- **Auth.js** (NextAuth v5) with Credentials providers, JWT sessions, **bcrypt** and **Zod** validation
+- **Tailwind CSS 4** and **shadcn/ui** (Base UI primitives), **lucide** icons
+- **Vitest** (unit and PostgreSQL integration tests) and **Playwright** (end-to-end tests)
+- **ESLint** and **Prettier**
 - Deployed on **Vercel**
-
-## Project structure
-
-```
-prisma/
-  schema.prisma        # User, Event, Booking models
-  migrations/          # SQL migrations (committed)
-  seed.ts              # Demo data: 13 events, admin + demo user
-prisma.config.ts       # Prisma CLI config (schema, migrations, seed)
-public/images/events/  # Category cover images
-src/
-  app/                 # Routes, root layout, global styles
-  auth.config.ts       # Auth.js settings shared with the proxy (no database)
-  auth.ts              # Auth.js with the Credentials provider
-  proxy.ts             # Optimistic route protection for /dashboard, /admin and /bookings
-  components/admin/    # Admin navigation, event form, event actions, tables
-  components/auth/     # Login and register forms
-  components/bookings/ # Booking panel, form and status badge
-  components/dashboard/ # Booking cards, cancel button, profile form
-  components/layout/   # Header, footer, navigation, user menu
-  components/ui/       # shadcn/ui components
-  config/site.ts       # Site name, description, navigation
-  lib/admin/           # Admin event service, form validation, statistics, actions
-  lib/auth/            # Validation, safe redirects, server actions, session helpers
-  lib/bookings/        # Booking rules, service (transaction), action, queries
-  lib/db.ts            # Prisma client (server-only)
-```
-
-## Authentication and access control
-
-- **Register** at `/register` (name, email, password) and **log in** at `/login`. Passwords are hashed with bcrypt (12 rounds); plain-text passwords are never stored or logged.
-- Sessions are **encrypted JWT cookies** (httpOnly, 7 days), signed with `AUTH_SECRET`. The cookie only holds the user id and role, never the password hash.
-- Roles are `USER` (default for every new account) and `ADMIN`. Registration ignores any submitted role, so admins can only be created in the database (for example by the seed).
-- **Public pages** (`/`, `/events`, `/events/[slug]`) are open to everyone.
-- **`/dashboard/*`** needs a signed-in user; **`/admin/*`** needs the `ADMIN` role. Logged-out visitors are sent to `/login?callbackUrl=…` and returned to that page afterwards. Only same-site relative paths are accepted as `callbackUrl`, which prevents open redirects.
-- Access is checked in layers: the proxy (`src/proxy.ts`) redirects early, and every protected page and server action checks again on the server against the **database** role (`src/lib/auth/session.ts`: `requireUser`, `requireAdmin`, `assertAdmin`). A removed admin role or deleted account takes effect on the next request; a newly granted admin role takes effect after the user logs in again.
-
-## Ticket booking
-
-- Signed-in users book 1 to 10 tickets (never more than are left) from the booking panel on an event page. Logged-out visitors see a prompt to log in, sold-out and past events show why booking is closed.
-- Booking is mocked: no payment is taken. Each booking gets a reference like `EVC-8F3K2Q` and a confirmation page at `/bookings/[id]`, visible only to its owner (anyone else gets "Booking not found").
-- The server action (`src/lib/bookings/actions.ts`) only trusts the session user, the event id and the quantity. The price is read from the database and saved as the booking's unit price; the total is calculated on the server.
-- **Overbooking prevention** (`src/lib/bookings/service.ts`): inside one PostgreSQL transaction, tickets are reserved with a single conditional update, `UPDATE events SET "ticketsSold" = "ticketsSold" + n WHERE id = … AND status = 'PUBLISHED' AND "ticketsSold" + n <= capacity`, and the booking is created only if that update matched a row. PostgreSQL row locking makes concurrent requests re-check the condition against the latest count, so capacity can't be exceeded, and the reservation and booking commit or roll back together. CHECK constraints (`"ticketsSold" <= capacity`, `total = unit price × quantity`) back this up at the database level.
-
-## User dashboard
-
-- `/dashboard` (signed-in users only) lists the user's own bookings in three sections, selected with `?tab=`: **Upcoming** (confirmed, event not started), **Past** (confirmed, event started) and **History** (every booking, including cancelled ones). Each booking shows the event image, title, date and time, venue, ticket quantity, unit price, total booking value, reference and status.
-- A small **profile** form updates the user's display name (validated with Zod, only the signed-in user's row).
-- **Cancellation** (`src/lib/bookings/cancel.ts`): a confirmed booking can be cancelled until the event starts. In one transaction, the status changes with a conditional update (`WHERE id = … AND "userId" = … AND status = 'CONFIRMED'`), so concurrent requests can cancel a booking only once, and the tickets are returned with `UPDATE events SET "ticketsSold" = "ticketsSold" - quantity WHERE … AND "ticketsSold" >= quantity`, which can never go negative. Both changes commit or roll back together. Ownership, status and start time are checked on the server; someone else's booking is treated as not found.
-
-## Admin dashboard
-
-- **`/admin`** shows statistics computed from the database: total events, published events, confirmed bookings, tickets sold and total **booking value** (payments are mocked, so this is not revenue). Only `CONFIRMED` bookings count; cancelled bookings are excluded. The numbers come from two aggregate queries run in parallel (`src/lib/admin/stats.ts`).
-- **`/admin/events`** lists every event (drafts, published, cancelled) with search by title (`?q=`), a status filter (`?status=`), tickets sold / capacity and booking value per event (one grouped query for the listed events).
-- **Create and edit** events at `/admin/events/new` and `/admin/events/[id]/edit`. Input is validated on the server with Zod; prices are converted to integer cents without floating-point maths; the slug is generated from the title and kept unique (`summer-jazz`, `summer-jazz-2`, …), and only changes while the event is a draft. New events start as drafts. The image is a site path or an `https://` URL (external images are not proxied by the image optimizer); left blank, the category cover is used.
-- **Capacity** can't be set below the tickets already sold: the update is a conditional write (`WHERE "ticketsSold" <= newCapacity`), so a booking at the same moment can't slip past it.
-- **Status changes** on `/admin/events/[id]`: draft → published (publish), published → draft (unpublish), draft or published → cancelled (cancel, final). Publishing or cancelling an event that has started is refused. Status updates are conditional on the status that was checked, so two admins can't apply conflicting changes. Only published events are public and bookable.
-- **Cancelling an event** also cancels its confirmed bookings and releases the tickets, in the same transaction. A booking in progress either commits first (and is cancelled with the event) or sees the event is no longer published and fails.
-- **Featured** can be toggled for drafts and published events (cancelled events are never featured).
-- **Deleting** is only possible for events that have never had a booking, so booking history is never lost; the `bookings → events` foreign key (`ON DELETE RESTRICT`) backs this up.
-- Each event page lists its **bookings** (reference, user name and email, quantity, unit price, total, status, date). Admins can view bookings but can't change their status or owner.
-- **Authorization:** every admin page calls `requireAdmin()` and every admin server action starts with a database-backed `assertAdmin()` check (`src/lib/admin/actions.ts`), independent of the proxy and of which links the UI shows. A unit test fails if an exported admin action doesn't start with that check.
-
-## Data model
-
-| Model     | Key fields                                                                                                                          |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `User`    | name, email (unique), passwordHash (bcrypt), role (`USER` / `ADMIN`)                                                                |
-| `Event`   | slug (unique), title, description, category, venue, city, startsAt, priceCents, capacity, ticketsSold, imageUrl, status, isFeatured |
-| `Booking` | reference (unique), quantity, unitPriceCents, totalPriceCents, status (`CONFIRMED` / `CANCELLED`), userId, eventId                  |
-
-Prices are stored as integer cents to avoid floating-point rounding.
 
 ## Getting started
 
 ### Prerequisites
 
 - Node.js 20.9 or newer
-- A PostgreSQL database (a free [Neon](https://neon.tech) project works well)
+- A PostgreSQL database (a free [Neon](https://neon.tech) project works well, or a local PostgreSQL)
 
-### Setup
+### Install and run
 
 ```bash
+git clone https://github.com/Tanbirul99/eventier-clock.git
+cd eventier-clock
 npm install                 # also generates the Prisma client
 cp .env.example .env        # then fill in the values below
 npm run db:deploy           # apply migrations
-npm run db:seed             # load demo data
+npm run db:seed             # load demo events and accounts
 npm run dev                 # http://localhost:3000
 ```
 
 ### Environment variables
 
-| Variable              | Used by         | Description                                                   |
-| --------------------- | --------------- | ------------------------------------------------------------- |
-| `DATABASE_URL`        | App (runtime)   | Neon **pooled** connection string (host contains `-pooler`)   |
-| `DIRECT_URL`          | Prisma CLI      | Neon **direct** connection string, for migrations and seeding |
-| `AUTH_SECRET`         | App (runtime)   | Secret that encrypts session cookies (see `.env.example`)     |
-| `SEED_ADMIN_EMAIL`    | Seed (optional) | Admin account email (default `admin@eventier.test`)           |
-| `SEED_ADMIN_PASSWORD` | Seed            | Admin account password, at least 8 characters                 |
-| `SEED_DEMO_EMAIL`     | Seed (optional) | Demo user email (default `demo@eventier.test`)                |
-| `SEED_DEMO_PASSWORD`  | Seed            | Demo user password, at least 8 characters                     |
+| Variable              | Used by           | Description                                                                                  |
+| --------------------- | ----------------- | -------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`        | App (runtime)     | PostgreSQL connection string. On Neon, the **pooled** string (host contains `-pooler`)       |
+| `DIRECT_URL`          | Prisma CLI        | **Direct** (non-pooled) connection string, used for migrations and seeding                   |
+| `AUTH_SECRET`         | App (runtime)     | Secret that encrypts session cookies (generate one as shown in `.env.example`)               |
+| `SEED_ADMIN_EMAIL`    | Seed (optional)   | Your own admin account. Created or updated only when both admin variables are set            |
+| `SEED_ADMIN_PASSWORD` | Seed (optional)   | Password for that account, at least 8 characters                                             |
+| `DEMO_USER_LOGIN`     | App (optional)    | One-click demo user login is on unless this is `"false"`                                     |
+| `DEMO_ADMIN_LOGIN`    | App (optional)    | One-click demo admin login is off unless this is `"true"`                                    |
+| `TEST_DATABASE_URL`   | Integration tests | A separate, disposable database whose name contains `test`. **All data in it is deleted**    |
+| `E2E_DATABASE_URL`    | Playwright tests  | Another disposable database whose name contains `test`; migrated and seeded before the tests |
 
-`.env` files are git-ignored. Only `.env.example` (placeholders) is committed.
+`.env` files are git-ignored; only `.env.example` (placeholders) is committed. Never put production credentials in the repository.
+
+### Migrations and seed
+
+- `npm run db:deploy` applies the committed SQL migrations (`prisma migrate deploy`). It never resets the database.
+- `npm run db:seed` loads 13 realistic events (one draft, one past), the two demo accounts with a few demo bookings, and your own admin account if `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` are set.
+- The seed is **safe to run more than once, including on production**: it upserts by slug, email and booking reference, moves the demo events back to upcoming dates, deletes nothing, and recalculates each event's `ticketsSold` from its confirmed bookings in a single statement.
+- Demo accounts use `@eventier-clock.example` addresses (a reserved domain) and random passwords, so they are always separate from personal accounts.
 
 ## Scripts
 
@@ -124,37 +117,132 @@ npm run dev                 # http://localhost:3000
 | `npm run build`            | Generate the Prisma client and build for production              |
 | `npm run lint`             | Run ESLint                                                       |
 | `npm run typecheck`        | Generate route types and run `tsc --noEmit`                      |
-| `npm test`                 | Run unit tests (Node test runner)                                |
-| `npm run test:integration` | Run booking tests against PostgreSQL (needs `TEST_DATABASE_URL`) |
+| `npm run format:check`     | Check formatting with Prettier (`npm run format` to fix)         |
+| `npm test`                 | Run the unit tests (Vitest)                                      |
 | `npm run test:db:prepare`  | Apply migrations to the `TEST_DATABASE_URL` database             |
-| `npm run format`           | Format with Prettier                                             |
-| `npm run db:migrate`       | Create and apply a migration (development)                       |
-| `npm run db:deploy`        | Apply pending migrations (production)                            |
-| `npm run db:seed`          | Seed demo data (safe to run more than once)                      |
+| `npm run test:integration` | Run the PostgreSQL integration tests (needs `TEST_DATABASE_URL`) |
+| `npm run test:e2e`         | Run the Playwright tests (needs `E2E_DATABASE_URL`)              |
+| `npm run db:migrate`       | Create and apply a migration (development only)                  |
+| `npm run db:deploy`        | Apply pending migrations                                         |
+| `npm run db:seed`          | Seed demo data                                                   |
 | `npm run db:studio`        | Open Prisma Studio                                               |
 
-### Integration tests (PostgreSQL)
+## Testing
 
-The booking service, cancellations and admin event management (including concurrent bookings, cancellations and status changes) are tested against a real PostgreSQL database. Use a **separate, disposable** database whose name contains `test` (a local PostgreSQL or a Neon branch), never the production database: the tests delete all data in it.
+**Unit tests** (`src/**/*.test.ts`, Vitest) cover booking rules and quantity validation, availability, booking value calculations, cancellation rules, admin event form validation, status transitions and slugs, safe redirects, auth validation, the demo login switches, session and admin checks (logged out, wrong role, demoted or deleted accounts), and the server actions' authorization: admin actions refuse non-admins before touching the database, and booking actions always use the signed-in user, never ids or prices from the form.
+
+```bash
+npm test
+```
+
+**Integration tests** (`src/**/*.integration.ts`) run the booking, cancellation, admin event and demo login services against a real PostgreSQL database, including **concurrent** bookings that race for the last tickets, double cancellations and conflicting admin changes. Concurrency safety is proven here, against PostgreSQL, not with mocks. Use a disposable database whose name contains `test`; the suites skip themselves otherwise.
 
 ```bash
 # in .env: TEST_DATABASE_URL="postgresql://postgres@localhost:5432/eventier_test"
-npm run test:db:prepare     # apply migrations to the test database
+npm run test:db:prepare
 npm run test:integration
+```
+
+**End-to-end tests** (`e2e/`, Playwright) start the dev server against `E2E_DATABASE_URL`, migrate and seed it, then run:
+
+- a user journey: register, search, open an event, book two tickets, check the confirmation, find the booking on the dashboard and cancel it
+- the demo user login, and a regular user being kept out of `/admin`
+- an admin journey: demo admin creates an event, checks the draft is hidden, publishes it and finds it bookable on the public site
+
+```bash
+npx playwright install chromium   # first time only
+npm run test:e2e
+```
+
+## How booking works
+
+1. The event page shows the price and tickets left. A signed-in user chooses 1 to 10 tickets and presses **Book now**.
+2. The server action (`src/lib/bookings/actions.ts`) takes the user from the session and only the event id and quantity from the form. The price is read from the database and the total is calculated on the server; prices and user ids sent by the browser are ignored.
+3. The booking service (`src/lib/bookings/service.ts`) reserves the tickets and creates the booking in one transaction (see below), then the user is sent to `/bookings/[id]`. That page is visible only to the booking's owner; anyone else gets "Booking not found".
+4. From the dashboard, the user can cancel a confirmed booking until the event starts. The tickets go back on sale.
+
+### How overbooking is prevented
+
+Checking "are there enough tickets?" and then saving the booking in two steps would let two people buy the last ticket at the same time. Instead, the check and the reservation are one atomic statement inside a PostgreSQL transaction:
+
+```sql
+UPDATE events
+SET "ticketsSold" = "ticketsSold" + $quantity
+WHERE id = $eventId
+  AND status = 'PUBLISHED'
+  AND "ticketsSold" + $quantity <= capacity
+```
+
+- If the update matches no row, the event is sold out (or no longer published) and nothing is booked.
+- If it matches, the booking row is created in the same transaction, so the reservation and the booking commit or roll back together.
+- PostgreSQL locks the event row during the update. A concurrent booking waits, then re-checks the `WHERE` condition against the new `ticketsSold`, so capacity can never be exceeded.
+- **Cancellation** uses the same idea: the booking's status changes only `WHERE id = … AND "userId" = … AND status = 'CONFIRMED'`, so a booking can be cancelled once, and the tickets are released with `"ticketsSold" - quantity WHERE "ticketsSold" >= quantity`, which can never go negative.
+- **Admin changes** are conditional too: capacity can't drop below tickets sold, status changes apply only from the status that was checked, and cancelling an event cancels its bookings and releases tickets in the same transaction.
+- CHECK constraints (`"ticketsSold" BETWEEN 0 AND capacity`, `total = unit price × quantity`, positive quantities, capacity and non-negative prices) back this up at the database level.
+
+## Security
+
+- Passwords are hashed with bcrypt (12 rounds). Login takes the same time whether or not the email exists.
+- Sessions are encrypted, httpOnly JWT cookies holding only the user id and role.
+- Access is checked in layers. The proxy (`src/proxy.ts`) redirects early, then every protected page and server action checks again against the **database** role (`requireUser`, `requireAdmin`, `assertAdmin` in `src/lib/auth/session.ts`). A demoted or deleted account loses access on the next request, and a stale session is cleared instead of looping between pages.
+- Users can only see and cancel their own bookings; registration can't set a role.
+- Redirects after login accept only same-site relative paths, which prevents open redirects.
+- Error messages shown to users are generic; database errors are never sent to the browser.
+- Only public event data is cached. Session, dashboard, booking and admin data are always read per request.
+- Security headers: `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy` and `Permissions-Policy`.
+
+## Data model
+
+| Model     | Key fields                                                                                                                          |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `User`    | name, email (unique), passwordHash (bcrypt), role (`USER` / `ADMIN`)                                                                |
+| `Event`   | slug (unique), title, description, category, venue, city, startsAt, priceCents, capacity, ticketsSold, imageUrl, status, isFeatured |
+| `Booking` | reference (unique), quantity, unitPriceCents, totalPriceCents, status (`CONFIRMED` / `CANCELLED`), userId, eventId                  |
+
+- Event status is `DRAFT`, `PUBLISHED` or `CANCELLED`; only published events are public and bookable.
+- Prices are stored as integer cents to avoid floating-point rounding. Each booking keeps the price paid at the time.
+- Indexes: `events (status, startsAt)` for the public listing, `events (category)`, `bookings (userId, createdAt)` for the dashboard and `bookings (eventId)` for per-event totals.
+- A booking's event can't be deleted (`ON DELETE RESTRICT`), so booking history is never lost.
+
+## Project structure
+
+```
+docs/screenshots/        # README screenshots
+e2e/                     # Playwright tests and setup
+prisma/
+  schema.prisma          # User, Event, Booking models
+  migrations/            # SQL migrations (committed)
+  seed.ts                # Demo events, demo accounts, optional owner admin
+public/images/events/    # Category cover images
+scripts/                 # Test database helper
+src/
+  app/                   # Routes: public pages, auth, bookings, dashboard, admin
+  auth.config.ts         # Auth.js settings shared with the proxy (no database)
+  auth.ts                # Auth.js with the password and demo providers
+  proxy.ts               # Optimistic route protection
+  components/            # UI by area: admin, auth, bookings, dashboard, events, home, layout, shared, ui (shadcn/ui)
+  config/site.ts         # Site name, description, navigation
+  lib/
+    admin/               # Admin event service, form validation, statistics, actions
+    auth/                # Validation, safe redirects, demo login, session checks, actions
+    bookings/            # Booking rules, booking and cancellation services, actions, queries
+    events/              # Public event queries (cached), availability, search params
+    db.ts                # Prisma client (server-only)
+  test/                  # Test helpers
 ```
 
 ## Deployment (Vercel)
 
-1. Push the repository to GitHub and import it in Vercel.
-2. Add `DATABASE_URL` and `AUTH_SECRET` in the Vercel project settings (Production and Preview). Use a different `AUTH_SECRET` from your local one.
-3. Apply migrations to the production database from your machine with `npm run db:deploy`, then run `npm run db:seed`. Migrations are applied explicitly rather than during each build, so preview deployments never change the production schema.
+1. Import the GitHub repository in Vercel.
+2. Add `DATABASE_URL` and `AUTH_SECRET` in the Vercel project settings (use a different `AUTH_SECRET` from your local one). Optionally add `DEMO_ADMIN_LOGIN="true"` to show the demo admin.
+3. From your machine, with `DIRECT_URL` pointing at the production database, run `npm run db:deploy` and then `npm run db:seed`. Migrations are applied explicitly rather than during each build, so preview deployments never change the production schema.
 
-## Roadmap
+## Limitations
 
-1. **Project foundation** ✅
-2. **Public event discovery** ✅
-3. **Authentication and access control** ✅
-4. **Ticket booking** ✅
-5. **User dashboard** ✅
-6. **Admin dashboard and simple statistics** ✅
-7. Polish, testing and launch
+- **Mock checkout:** there are no real payments, refunds, invoices or emails. "Booking value" is the value of confirmed bookings, not revenue.
+- **Shared demo account:** every visitor using the demo user sees the same bookings.
+- **No rate limiting** on login, registration or booking, and registration reveals whether an email is already registered.
+- **Time zones:** event times are stored and shown as the venue's local time without a time zone, so "event has started" checks (booking and cancellation cut-offs) use UTC and can be off by the venue's UTC offset.
+- **List limits:** the admin event list shows up to 200 events and each event shows up to 500 bookings; search narrows the list.
+- Event images are paths or `https://` URLs; there are no uploads.
+- The demo admin, when enabled, can change public events for everyone.

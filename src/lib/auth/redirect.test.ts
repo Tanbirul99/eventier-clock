@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
 import {
   DEFAULT_LOGIN_REDIRECT,
   getSafeRedirect,
   loginUrlFor,
+  staleSessionUrlFor,
 } from "@/lib/auth/redirect";
 
 describe("getSafeRedirect", () => {
@@ -73,5 +74,18 @@ describe("loginUrlFor", () => {
 
   it("drops unsafe targets", () => {
     assert.equal(loginUrlFor("//evil.example"), "/login");
+  });
+});
+
+describe("staleSessionUrlFor", () => {
+  it("keeps only safe return paths", () => {
+    assert.equal(
+      staleSessionUrlFor("/dashboard?tab=past"),
+      "/auth/session-expired?callbackUrl=%2Fdashboard%3Ftab%3Dpast",
+    );
+    assert.equal(
+      staleSessionUrlFor("https://evil.example"),
+      "/auth/session-expired",
+    );
   });
 });

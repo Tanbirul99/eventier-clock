@@ -163,9 +163,14 @@ async function DashboardContent({
             />
           ) : (
             <ul className="space-y-4">
-              {visible.map((booking) => (
+              {visible.map((booking, index) => (
                 <li key={booking.id}>
-                  <BookingCard booking={booking} tab={tab} now={now} />
+                  <BookingCard
+                    booking={booking}
+                    tab={tab}
+                    now={now}
+                    eager={index === 0}
+                  />
                 </li>
               ))}
             </ul>

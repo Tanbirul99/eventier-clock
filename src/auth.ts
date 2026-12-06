@@ -3,8 +3,9 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 
 import { authConfig } from "@/auth.config";
-import { db } from "@/lib/db";
+import { findDemoUser } from "@/lib/auth/demo-user";
 import { loginSchema } from "@/lib/auth/validation";
+import { db } from "@/lib/db";
 
 /**
  * A valid bcrypt hash of a random string. Comparing against it when an email
@@ -51,6 +52,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           email: user.email,
           role: user.role,
         };
+      },
+    }),
+    // One-click demo sign-in. It accepts only a role name and can only sign
+    // in to the two fixed demo accounts, never to any other user. The checks
+    // live here, so posting to /api/auth/callback/demo directly is no
+    // different from using the buttons on the login page.
+    Credentials({
+      id: "demo",
+      name: "Demo",
+      credentials: { role: { label: "Demo account", type: "text" } },
+      authorize(credentials) {
+        return findDemoUser(db, credentials?.role);
       },
     }),
   ],

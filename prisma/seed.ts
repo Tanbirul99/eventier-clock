@@ -1,11 +1,17 @@
 /**
- * Seeds demo data: 1 admin, 1 demo user, 13 events (11 published, 1 draft,
- * 1 cancelled) and a few demo bookings.
- * Safe to run more than once: records are upserted by their unique keys.
+ * Seeds demo data: the two one-click demo accounts (user and admin), an
+ * optional owner admin account, 13 events (11 published, 1 draft,
+ * 1 cancelled) and a few bookings for the demo user.
+ *
+ * Safe to run more than once, including on production: records are upserted
+ * by their unique keys and nothing is deleted. Re-running it moves the demo
+ * events back to upcoming dates and restores their demo details.
  *
  * Run with: npm run db:seed
  */
 import "dotenv/config";
+
+import { randomBytes } from "node:crypto";
 
 import { PrismaPg } from "@prisma/adapter-pg";
 import bcrypt from "bcryptjs";
@@ -16,6 +22,7 @@ import {
   PrismaClient,
   Role,
 } from "../src/generated/prisma/client";
+import { DEMO_ACCOUNTS } from "../src/lib/auth/demo";
 
 const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
 if (!connectionString) {
@@ -28,12 +35,12 @@ const prisma = new PrismaClient({
 
 const BCRYPT_ROUNDS = 12;
 
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value || value.length < 8) {
-    throw new Error(`${name} must be set and at least 8 characters long.`);
-  }
-  return value;
+/**
+ * Demo accounts get a long random password that is never stored or shown,
+ * so they can only be used through the one-click demo login.
+ */
+function unusablePasswordHash(): Promise<string> {
+  return bcrypt.hash(randomBytes(32).toString("base64url"), BCRYPT_ROUNDS);
 }
 
 /**
@@ -241,42 +248,52 @@ const events: SeedEvent[] = [
   },
 ];
 
-/** Demo bookings for the demo user: [reference, event slug, quantity]. */
+/** Bookings for the demo user: [reference, event slug, quantity]. */
 const demoBookings: Array<[string, string, number]> = [
-  ["EVC-DEMO01", "midnight-jazz-sessions", 2],
-  ["EVC-DEMO02", "fullstack-dev-summit", 1],
-  ["EVC-DEMO03", "basketball-skills-clinic", 1],
+  ["EVC-DEMA23", "midnight-jazz-sessions", 2],
+  ["EVC-DEMB34", "fullstack-dev-summit", 1],
+  ["EVC-DEMC45", "basketball-skills-clinic", 1],
 ];
 
 async function main() {
-  const adminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@eventier.test";
-  const demoEmail = process.env.SEED_DEMO_EMAIL ?? "demo@eventier.test";
-  const [adminHash, demoHash] = await Promise.all([
-    bcrypt.hash(requireEnv("SEED_ADMIN_PASSWORD"), BCRYPT_ROUNDS),
-    bcrypt.hash(requireEnv("SEED_DEMO_PASSWORD"), BCRYPT_ROUNDS),
-  ]);
+  // The owner's own admin account (optional). Keep it separate from the
+  // shared demo accounts.
+  const ownerEmail = process.env.SEED_ADMIN_EMAIL;
+  const ownerPassword = process.env.SEED_ADMIN_PASSWORD;
+  if (ownerEmail && ownerPassword) {
+    if (ownerPassword.length < 8) {
+      throw new Error("SEED_ADMIN_PASSWORD must be at least 8 characters.");
+    }
+    const hash = await bcrypt.hash(ownerPassword, BCRYPT_ROUNDS);
+    await prisma.user.upsert({
+      where: { email: ownerEmail.toLowerCase() },
+      update: { passwordHash: hash, role: Role.ADMIN },
+      create: {
+        name: "Eventier Admin",
+        email: ownerEmail.toLowerCase(),
+        passwordHash: hash,
+        role: Role.ADMIN,
+      },
+    });
+  }
 
-  await prisma.user.upsert({
-    where: { email: adminEmail },
-    update: { passwordHash: adminHash, role: Role.ADMIN },
-    create: {
-      name: "Eventier Admin",
-      email: adminEmail,
-      passwordHash: adminHash,
-      role: Role.ADMIN,
-    },
-  });
-
-  const demoUser = await prisma.user.upsert({
-    where: { email: demoEmail },
-    update: { passwordHash: demoHash },
-    create: {
-      name: "Demo User",
-      email: demoEmail,
-      passwordHash: demoHash,
-      role: Role.USER,
-    },
-  });
+  // The shared demo accounts behind the one-click demo login.
+  const [demoUser] = await Promise.all(
+    (["user", "admin"] as const).map(async (key) => {
+      const account = DEMO_ACCOUNTS[key];
+      const passwordHash = await unusablePasswordHash();
+      return prisma.user.upsert({
+        where: { email: account.email },
+        update: { name: account.name, role: account.role, passwordHash },
+        create: {
+          name: account.name,
+          email: account.email,
+          role: account.role,
+          passwordHash,
+        },
+      });
+    }),
+  );
 
   for (const event of events) {
     const data = {
@@ -307,19 +324,14 @@ async function main() {
     });
   }
 
-  // Keep ticketsSold consistent with confirmed bookings.
-  const sold = await prisma.booking.groupBy({
-    by: ["eventId"],
-    where: { status: "CONFIRMED" },
-    _sum: { quantity: true },
-  });
-  await prisma.event.updateMany({ data: { ticketsSold: 0 } });
-  for (const row of sold) {
-    await prisma.event.update({
-      where: { id: row.eventId },
-      data: { ticketsSold: row._sum.quantity ?? 0 },
-    });
-  }
+  // Keep ticketsSold consistent with confirmed bookings, in one statement so
+  // a booking made while the seed runs can't be lost.
+  await prisma.$executeRaw`
+    UPDATE "events" e
+    SET "ticketsSold" = COALESCE((
+      SELECT SUM(b."quantity") FROM "bookings" b
+      WHERE b."eventId" = e."id" AND b."status" = 'CONFIRMED'
+    ), 0)`;
 
   const [userCount, eventCount, bookingCount] = await Promise.all([
     prisma.user.count(),

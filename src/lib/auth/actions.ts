@@ -6,6 +6,7 @@ import { AuthError } from "next-auth";
 import { signIn, signOut } from "@/auth";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { isDemoLoginEnabled, parseDemoRole } from "@/lib/auth/demo";
 import { getSafeRedirect } from "@/lib/auth/redirect";
 import {
   type FieldErrors,
@@ -130,6 +131,39 @@ export async function registerAction(
     error: error && "Your account was created. Please log in.",
     values,
   };
+}
+
+export type DemoLoginState = { error?: string };
+
+/**
+ * Signs in to a demo account (see src/lib/auth/demo.ts). The demo provider
+ * re-checks everything, this only gives friendlier messages.
+ */
+export async function demoLoginAction(
+  _previous: DemoLoginState,
+  formData: FormData,
+): Promise<DemoLoginState> {
+  const role = parseDemoRole(formData.get("role"));
+  if (!role || !isDemoLoginEnabled(role)) {
+    return { error: "This demo account isn't available right now." };
+  }
+
+  const redirectTo =
+    role === "admin"
+      ? "/admin"
+      : getSafeRedirect(formData.get("callbackUrl"), "/dashboard");
+  try {
+    await signIn("demo", { role, redirectTo });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return {
+        error:
+          "The demo account isn't set up yet. Run the seed script to create it.",
+      };
+    }
+    throw error;
+  }
+  return {};
 }
 
 export async function logoutAction(): Promise<void> {

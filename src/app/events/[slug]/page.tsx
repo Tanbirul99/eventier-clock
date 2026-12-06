@@ -46,7 +46,14 @@ export async function generateMetadata({
   return {
     title: event.title,
     description: event.description.slice(0, 160),
-    openGraph: { title: event.title, images: [event.imageUrl] },
+    // The share image comes from app/opengraph-image.tsx: social sites don't
+    // render the SVG cover images.
+    openGraph: {
+      type: "website",
+      title: event.title,
+      description: event.description.slice(0, 160),
+      images: [{ url: "/opengraph-image", width: 1200, height: 630 }],
+    },
   };
 }
 

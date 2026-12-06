@@ -39,3 +39,16 @@ export function loginUrlFor(path: string): string {
   const safe = getSafeRedirect(path, "");
   return safe ? `/login?callbackUrl=${encodeURIComponent(safe)}` : "/login";
 }
+
+/**
+ * Where to send a request whose session cookie belongs to an account that no
+ * longer exists: a route that clears the cookie, then shows the login page.
+ */
+export const STALE_SESSION_PATH = "/auth/session-expired";
+
+export function staleSessionUrlFor(path: string): string {
+  const safe = getSafeRedirect(path, "");
+  return safe
+    ? `${STALE_SESSION_PATH}?callbackUrl=${encodeURIComponent(safe)}`
+    : STALE_SESSION_PATH;
+}

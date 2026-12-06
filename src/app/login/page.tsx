@@ -3,7 +3,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { AuthCard, AuthCardSkeleton } from "@/components/auth/auth-card";
+import { DemoLogin } from "@/components/auth/demo-login";
 import { LoginForm } from "@/components/auth/login-form";
+import { type DemoRole, isDemoLoginEnabled } from "@/lib/auth/demo";
 import { getSafeRedirect } from "@/lib/auth/redirect";
 
 export const metadata: Metadata = {
@@ -25,6 +27,9 @@ async function LoginContent({
   const { callbackUrl } = await searchParams;
   // Only same-site paths survive; anything else falls back to the default.
   const safeCallback = getSafeRedirect(callbackUrl, "");
+  const demoRoles = (["user", "admin"] as const).filter((role: DemoRole) =>
+    isDemoLoginEnabled(role),
+  );
   const registerHref = safeCallback
     ? `/register?callbackUrl=${encodeURIComponent(safeCallback)}`
     : "/register";
@@ -46,6 +51,7 @@ async function LoginContent({
       }
     >
       <LoginForm callbackUrl={safeCallback || undefined} />
+      <DemoLogin roles={demoRoles} callbackUrl={safeCallback || undefined} />
     </AuthCard>
   );
 }

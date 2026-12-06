@@ -33,10 +33,13 @@ export function BookingCard({
   booking,
   tab,
   now,
+  eager = false,
 }: {
   booking: BookingDetails;
   tab: DashboardTab;
   now: Date;
+  /** Load the image eagerly (the first card is visible on first paint). */
+  eager?: boolean;
 }) {
   const { event } = booking;
   const isoDate = event.startsAt.toISOString();
@@ -51,6 +54,7 @@ export function BookingCard({
           alt=""
           unoptimized={isExternalImage(event.imageUrl)}
           fill
+          loading={eager ? "eager" : "lazy"}
           sizes="(min-width: 1024px) 13rem, (min-width: 640px) 11rem, 100vw"
           className="object-cover"
         />

@@ -11,11 +11,17 @@ Eventier Clock is an event discovery and ticket booking platform, built as a ful
 
 ## Try the demo
 
-Open [the login page](https://eventier-clock.vercel.app/login) and choose **Continue as demo user**. You are signed in to a shared demo account that already has a few bookings, so you can browse events, book tickets (mock checkout), open the confirmation page and cancel bookings from the dashboard.
+Open [the login page](https://eventier-clock.vercel.app/login). No password is needed:
 
+| Button                     | What you can try                                                                                                      |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **Continue as demo user**  | Browse events, book tickets (mock checkout), see the confirmation page, and view or cancel bookings in the dashboard  |
+| **Continue as demo admin** | View booking statistics, then create, edit, publish, feature, cancel and delete events, and see each event's bookings |
+
+- Both demo accounts are shared by every visitor, so you may see changes made by other people. Please keep it friendly.
 - The demo accounts have long random passwords that are never stored or shown, so they can't be used on the normal login form. One-click demo login goes through a separate Auth.js provider that can only sign in to these two fixed accounts (`src/lib/auth/demo.ts`, `src/lib/auth/demo-user.ts`).
-- The demo user is shared: other visitors can see and cancel the same bookings.
-- **Demo admin:** because an admin can change public events, the one-click demo admin is **off by default** and only shown when `DEMO_ADMIN_LOGIN="true"` is set. It is always on for local end-to-end tests. Your own admin account is created separately by the seed (see [Seeding](#migrations-and-seed)).
+- In the code, the demo user is on unless `DEMO_USER_LOGIN="false"`. The demo admin is **off unless `DEMO_ADMIN_LOGIN="true"`**, because an admin can change public events. It is enabled on the live site and always on for the local end-to-end tests.
+- Re-running the seed restores the 13 demo events to their original details and recreates any missing demo bookings (see [Migrations and seed](#migrations-and-seed)). Events that visitors add are kept.
 - You can also register your own account at `/register`.
 
 ## Features
@@ -26,6 +32,7 @@ Open [the login page](https://eventier-clock.vercel.app/login) and choose **Cont
 - Event listing with search (title, venue, city), category filters and pagination
 - Event details page with price, date and time, venue, tickets left and a booking panel
 - Clear states for sold-out, past and cancelled events, empty search results, loading and errors
+- Page titles and descriptions, share images, `sitemap.xml` and `robots.txt`
 
 **Users**
 
@@ -245,4 +252,4 @@ src/
 - **Time zones:** event times are stored and shown as the venue's local time without a time zone, so "event has started" checks (booking and cancellation cut-offs) use UTC and can be off by the venue's UTC offset.
 - **List limits:** the admin event list shows up to 200 events and each event shows up to 500 bookings; search narrows the list.
 - Event images are paths or `https://` URLs; there are no uploads.
-- The demo admin, when enabled, can change public events for everyone.
+- The demo admin, when enabled, can change public events for everyone until the seed is re-run.

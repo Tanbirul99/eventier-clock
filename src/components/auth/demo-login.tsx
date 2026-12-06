@@ -33,8 +33,8 @@ export function DemoLogin({
         Just looking around?
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Try Eventier Clock with a shared demo account. Bookings are mock, no
-        payment is taken.
+        Explore Eventier Clock with a shared demo account. Bookings are
+        simulated and no payment is taken.
       </p>
       <FormError message={state.error} />
       <div className="mt-4 grid gap-2">

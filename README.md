@@ -2,7 +2,7 @@
 
 Eventier Clock is an event discovery and ticket booking platform, built as a full-stack portfolio project. Users browse upcoming events, book tickets and manage their bookings. Admins create and publish events.
 
-> **Status:** Phase 4 of 7 (ticket booking). Payments are simulated; no real tickets are sold.
+> **Status:** Phase 5 of 7 (user dashboard and booking management). Payments are simulated; no real tickets are sold.
 
 ## Tech stack
 
@@ -29,6 +29,7 @@ src/
   proxy.ts             # Optimistic route protection for /dashboard and /admin
   components/auth/     # Login and register forms
   components/bookings/ # Booking panel, form and status badge
+  components/dashboard/ # Booking cards, cancel button, profile form
   components/layout/   # Header, footer, navigation, user menu
   components/ui/       # shadcn/ui components
   config/site.ts       # Site name, description, navigation
@@ -52,6 +53,12 @@ src/
 - Booking is mocked: no payment is taken. Each booking gets a reference like `EVC-8F3K2Q` and a confirmation page at `/bookings/[id]`, visible only to its owner (anyone else gets "Booking not found").
 - The server action (`src/lib/bookings/actions.ts`) only trusts the session user, the event id and the quantity. The price is read from the database and saved as the booking's unit price; the total is calculated on the server.
 - **Overbooking prevention** (`src/lib/bookings/service.ts`): inside one PostgreSQL transaction, tickets are reserved with a single conditional update, `UPDATE events SET "ticketsSold" = "ticketsSold" + n WHERE id = … AND status = 'PUBLISHED' AND "ticketsSold" + n <= capacity`, and the booking is created only if that update matched a row. PostgreSQL row locking makes concurrent requests re-check the condition against the latest count, so capacity can't be exceeded, and the reservation and booking commit or roll back together. CHECK constraints (`"ticketsSold" <= capacity`, `total = unit price × quantity`) back this up at the database level.
+
+## User dashboard
+
+- `/dashboard` (signed-in users only) lists the user's own bookings in three sections, selected with `?tab=`: **Upcoming** (confirmed, event not started), **Past** (confirmed, event started) and **History** (every booking, including cancelled ones). Each booking shows the event image, title, date and time, venue, ticket quantity, unit price, total booking value, reference and status.
+- A small **profile** form updates the user's display name (validated with Zod, only the signed-in user's row).
+- **Cancellation** (`src/lib/bookings/cancel.ts`): a confirmed booking can be cancelled until the event starts. In one transaction, the status changes with a conditional update (`WHERE id = … AND "userId" = … AND status = 'CONFIRMED'`), so concurrent requests can cancel a booking only once, and the tickets are returned with `UPDATE events SET "ticketsSold" = "ticketsSold" - quantity WHERE … AND "ticketsSold" >= quantity`, which can never go negative. Both changes commit or roll back together. Ownership, status and start time are checked on the server; someone else's booking is treated as not found.
 
 ## Data model
 
@@ -133,6 +140,6 @@ npm run test:integration
 2. **Public event discovery** ✅
 3. **Authentication and access control** ✅
 4. **Ticket booking** ✅
-5. User dashboard
+5. **User dashboard** ✅
 6. Admin dashboard and simple statistics
 7. Polish, testing and launch

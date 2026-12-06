@@ -4,12 +4,14 @@ import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { getCurrentUser } from "@/lib/auth/session";
+import { cancelBooking, cancelErrorMessage } from "@/lib/bookings/cancel";
+import { parseDashboardTab } from "@/lib/bookings/dashboard";
 import {
   type BookingErrorCode,
   bookingErrorMessage,
 } from "@/lib/bookings/errors";
 import { createBooking } from "@/lib/bookings/service";
-import { bookingInputSchema } from "@/lib/bookings/validation";
+import { bookingInputSchema, isValidId } from "@/lib/bookings/validation";
 import { db } from "@/lib/db";
 import { EVENTS_CACHE_TAG } from "@/lib/events/queries";
 
@@ -70,4 +72,32 @@ export async function bookTicketsAction(
   // Tickets were sold: refresh cached availability on every event page.
   updateTag(EVENTS_CACHE_TAG);
   redirect(`/bookings/${result.booking.id}?new=1`);
+}
+
+export type CancelFormState = { error?: string };
+
+/**
+ * Cancels one of the signed-in user's bookings. The booking id comes from the
+ * form, but ownership, status and the event start time are all checked on the
+ * server by the cancellation service, inside its transaction.
+ */
+export async function cancelBookingAction(
+  _previous: CancelFormState,
+  formData: FormData,
+): Promise<CancelFormState> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Please log in again to manage your bookings." };
+
+  const bookingId = formData.get("bookingId");
+  if (typeof bookingId !== "string" || !isValidId(bookingId)) {
+    return { error: cancelErrorMessage("BOOKING_NOT_FOUND") };
+  }
+
+  const result = await cancelBooking(db, { userId: user.id, bookingId });
+  if (!result.ok) return { error: cancelErrorMessage(result.error) };
+
+  // Tickets were returned: refresh cached availability on event pages.
+  updateTag(EVENTS_CACHE_TAG);
+  const tab = parseDashboardTab(formData.get("tab"));
+  redirect(`/dashboard?tab=${tab}&cancelled=${result.booking.reference}`);
 }

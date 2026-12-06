@@ -20,13 +20,16 @@ export const loginSchema = z.object({
     .max(200, "Password is too long."),
 });
 
+/** Display name, used at registration and in the profile form. */
+export const nameSchema = z
+  .string()
+  .trim()
+  .min(2, "Name must be at least 2 characters.")
+  .max(60, "Name must be 60 characters or fewer.");
+
 export const registerSchema = z
   .object({
-    name: z
-      .string()
-      .trim()
-      .min(2, "Name must be at least 2 characters.")
-      .max(60, "Name must be 60 characters or fewer."),
+    name: nameSchema,
     email,
     password: z
       .string()
@@ -43,8 +46,12 @@ export const registerSchema = z
   // Unknown fields (for example a sneaky "role") are rejected outright.
   .strict();
 
+/** Profile updates: only the display name can be changed. */
+export const profileSchema = z.object({ name: nameSchema }).strict();
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
+export type ProfileInput = z.infer<typeof profileSchema>;
 
 export type FieldErrors<T> = Partial<Record<keyof T, string>>;
 

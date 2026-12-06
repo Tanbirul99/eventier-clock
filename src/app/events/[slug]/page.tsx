@@ -5,6 +5,10 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import {
+  BookingPanel,
+  BookingPanelSkeleton,
+} from "@/components/bookings/booking-panel";
+import {
   EventDetails,
   EventDetailsSkeleton,
 } from "@/components/events/event-details";
@@ -71,5 +75,16 @@ async function EventContent({
   // Unknown, draft and cancelled events all show the not-found page.
   if (!event) notFound();
 
-  return <EventDetails event={event} />;
+  return (
+    <EventDetails
+      event={event}
+      booking={
+        // The panel depends on who is signed in, so it streams in separately
+        // while the rest of the (cached) event page shows immediately.
+        <Suspense fallback={<BookingPanelSkeleton />}>
+          <BookingPanel event={event} />
+        </Suspense>
+      }
+    />
+  );
 }

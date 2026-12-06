@@ -46,7 +46,14 @@ const availabilityMessage: Record<EventAvailability, string> = {
   available: "Tickets are available for this event.",
 };
 
-export function EventDetails({ event }: { event: EventDetailsData }) {
+export function EventDetails({
+  event,
+  booking,
+}: {
+  event: EventDetailsData;
+  /** The booking panel. Without it, a short availability message is shown. */
+  booking?: React.ReactNode;
+}) {
   const availability = getEventAvailability(event);
   const ticketsLeft = getTicketsLeft(event);
   const isoDate = event.startsAt.toISOString();
@@ -122,15 +129,17 @@ export function EventDetails({ event }: { event: EventDetailsData }) {
             </DetailRow>
           </dl>
           <Separator className="my-6" />
-          <p
-            className={
-              availability === "available"
-                ? "text-sm text-muted-foreground"
-                : "text-sm font-medium"
-            }
-          >
-            {availabilityMessage[availability]}
-          </p>
+          {booking ?? (
+            <p
+              className={
+                availability === "available"
+                  ? "text-sm text-muted-foreground"
+                  : "text-sm font-medium"
+              }
+            >
+              {availabilityMessage[availability]}
+            </p>
+          )}
         </div>
       </aside>
     </article>

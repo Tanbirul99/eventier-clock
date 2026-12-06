@@ -49,6 +49,14 @@ describe("authorized (proxy checks)", () => {
     );
   });
 
+  it("requires login for booking confirmation pages", () => {
+    assert.equal(
+      redirectTarget(check("/bookings/abc123?new=1")),
+      "/login?callbackUrl=%2Fbookings%2Fabc123%3Fnew%3D1",
+    );
+    assert.equal(check("/bookings/abc123", "USER"), true);
+  });
+
   it("lets signed-in users into the dashboard", () => {
     assert.equal(check("/dashboard", "USER"), true);
     assert.equal(check("/dashboard", "ADMIN"), true);

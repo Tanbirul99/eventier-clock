@@ -56,7 +56,8 @@ export const authConfig = {
       const needsUser =
         needsAdmin ||
         pathname === "/dashboard" ||
-        pathname.startsWith("/dashboard/");
+        pathname.startsWith("/dashboard/") ||
+        pathname.startsWith("/bookings/");
       if (!needsUser) return true;
 
       if (!user) {

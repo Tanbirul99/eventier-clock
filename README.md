@@ -1,6 +1,6 @@
 # Eventier Clock
 
-Eventier Clock is an event discovery and ticket booking platform, built as a full-stack portfolio project. Visitors browse upcoming concerts, conferences, workshops and more; signed-in users book tickets and manage their bookings; admins create, publish and manage events and see simple booking statistics.
+Eventier Clock is an event discovery and ticket booking platform, built as a full-stack project. Visitors browse upcoming concerts, conferences, workshops and more; signed-in users book tickets and manage their bookings; admins create, publish and manage events and see simple booking statistics.
 
 - **Live site:** https://eventier-clock.vercel.app
 - **Repository:** https://github.com/Tanbirul99/eventier-clock

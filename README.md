@@ -38,7 +38,7 @@ Open [the login page](https://eventier-clock.vercel.app/login). No password is n
 
 - Register, log in and log out (email and password, bcrypt hashing)
 - Book 1 to 10 tickets per booking, never more than are left
-- Booking confirmation page with a reference such as `EVC-8F3K2Q`
+- Booking confirmation page with reference such as `EVC-8F3K2Q`
 - Dashboard with upcoming, past and full booking history
 - Cancel a confirmed booking before the event starts (tickets go back on sale)
 - Edit your display name
